@@ -17,7 +17,41 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+_UNSUPPORTED_NETWORK_TRANSPORT_MSG = (
+    "Network transports (SSE/HTTP) are disabled in this local development server. "
+    "Only 'stdio' transport is supported. For remote/hosted HTTP deployments, use the "
+    "IBM watsonx.data Remote MCP Server: "
+    "https://www.ibm.com/docs/en/watsonxdata/premium/2.2.x?topic=service-watsonxdata-remote-model-context-protocol-mcp-server"
+)
+
 class mcp_server(FastMCP):
+    def run(self, transport=None, **transport_kwargs) -> None:
+        if transport is not None and transport != "stdio":
+            raise ValueError(_UNSUPPORTED_NETWORK_TRANSPORT_MSG)
+        return super().run(transport="stdio", **transport_kwargs)
+
+    async def run_async(self, transport=None, **transport_kwargs) -> None:
+        if transport is not None and transport != "stdio":
+            raise ValueError(_UNSUPPORTED_NETWORK_TRANSPORT_MSG)
+        return await super().run_async(transport="stdio", **transport_kwargs)
+
+    async def run_http_async(self, *args, **kwargs):
+        raise ValueError(_UNSUPPORTED_NETWORK_TRANSPORT_MSG)
+
+    async def run_sse_async(self, *args, **kwargs):
+        raise ValueError(_UNSUPPORTED_NETWORK_TRANSPORT_MSG)
+
+    async def run_streamable_http_async(self, *args, **kwargs):
+        raise ValueError(_UNSUPPORTED_NETWORK_TRANSPORT_MSG)
+
+    def http_app(self, *args, **kwargs):
+        raise ValueError(_UNSUPPORTED_NETWORK_TRANSPORT_MSG)
+
+    def sse_app(self, *args, **kwargs):
+        raise ValueError(_UNSUPPORTED_NETWORK_TRANSPORT_MSG)
+
+    def streamable_http_app(self, *args, **kwargs):
+        raise ValueError(_UNSUPPORTED_NETWORK_TRANSPORT_MSG)
     async def _mcp_list_tools(self) -> list[MCPTool]:
         tool_definitions = []
         
@@ -77,36 +111,29 @@ class mcp_server(FastMCP):
                         f"Error calling tool '{name}' with query '{query}': {e}", exc_info=True)
                     return [types.TextContent(type="text", text=f"Error executing tool '{name}': {str(e)}")]
         logger.error(f"Tool not found: {name}")
-        return [types.TextContent(type="text", text=f"Tool not found: {name}, toolname {tool_name}")]
+        return [types.TextContent(type="text", text=f"Tool not found: {name}")]
 
 app = mcp_server("ibm-watsonxdata-dl-retrieval-mcp-server")
     
 @click.command()
-@click.option("--port", default=8000, help="Port to listen on for SSE")
-@click.option("--transport",type=click.Choice(["stdio", "sse"]), default="sse", help="Transport type")
-def run_mcp_server(port: int, transport: str):
-    """Runs the MCP server."""
+@click.option(
+    "--transport",
+    type=click.Choice(["stdio"]),
+    default="stdio",
+    show_default=True,
+    help=(
+        "Transport type. Only 'stdio' is supported for local development. "
+        "For remote/hosted HTTP deployments, use the IBM watsonx.data Remote MCP Server."
+    ),
+)
+def run_mcp_server(transport: str):
+    """Runs the local MCP server over stdio transport."""
+    logger.info("Starting MCP server with stdio transport")
 
-    if transport == "sse":
-        logger.info(f"Starting MCP server with SSE transport on port {port}...")
-        async def arun():
-            await app.run_sse_async(host="127.0.0.1",
-                    port=port,
-                    log_level=(os.getenv("LOG_LEVEL", "").upper() == "DEBUG"),
-                )
-        try:
-            anyio.run(arun)
-        except KeyboardInterrupt:
-            logger.info("\nServer stopped by user.")
+    async def arun():
+        await app.run_async(transport)
 
-    elif transport == "stdio":
-        logger.info("Starting MCP server with stdio transport")
-        async def arun():
-            await app.run_async("stdio") 
-        try:
-            anyio.run(arun)
-        except KeyboardInterrupt:
-            logger.info("\nServer stopped by user.")
-    else:
-        logger.critical(f"Unknown transport: {transport}")
-        sys.exit(1)
+    try:
+        anyio.run(arun)
+    except KeyboardInterrupt:
+        logger.info("\nServer stopped by user.")

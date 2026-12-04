@@ -1,7 +1,7 @@
 [project]
 name = "ibm-watsonxdata-dl-retrieval-mcp-server"
-version = "0.1.1"
-description = "An IBM watsonx.data mcp server that seamlessly connects AI agents with document libraries"
+version = "0.3.0"
+description = "Local stdio MCP server for IBM watsonx.data document libraries (development/prototyping; use IBM watsonx.data Remote MCP Server for production)"
 readme = "README.md"
 authors = [
     { name = "IBM watsonx.data" }
@@ -9,7 +9,7 @@ authors = [
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
 classifiers = [
-    "Development Status :: 5 - Production/Stable",
+    "Development Status :: 4 - Beta",
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
@@ -21,7 +21,7 @@ classifiers = [
     "Operating System :: Microsoft :: Windows",
 ]
 dependencies = [
-    "mcp[cli,sse]>=1.7.1",
+    "mcp[cli]>=1.7.1",
     "requests>=2.32.4",
     "fastmcp>=2.4.0"
 ]

@@ -1,10 +1,13 @@
 """Tests for the server module of the IBM watsonx.data retrival MCP server."""
 
+import asyncio
 import json
 import pytest
 import os
-from unittest.mock import patch
-from src.ibm_watsonxdata_dl_retrieval_mcp_server.server import app
+from unittest.mock import AsyncMock, patch
+from click.testing import CliRunner
+from fastmcp.server.server import FastMCP
+from src.ibm_watsonxdata_dl_retrieval_mcp_server.server import app, run_mcp_server
 
 class TestMCPTool:
     """Tests for the Tools handler."""
@@ -88,3 +91,90 @@ class TestMCPTool:
             'project',
             '8e2cb-4256-42cc-8bbd-812e'
         )
+
+
+class TestRunMCPServerCLI:
+    """Tests for the stdio-only CLI entry point."""
+
+    def test_default_runs_stdio(self):
+        """Server defaults to stdio transport without requiring flags."""
+        runner = CliRunner()
+        with patch.object(app, 'run_async', new_callable=AsyncMock) as mock_run_async:
+            result = runner.invoke(run_mcp_server, [])
+        assert result.exit_code == 0
+        mock_run_async.assert_awaited_once_with("stdio")
+
+    def test_explicit_stdio_transport(self):
+        """Explicit --transport stdio starts the server in stdio mode."""
+        runner = CliRunner()
+        with patch.object(app, 'run_async', new_callable=AsyncMock) as mock_run_async:
+            result = runner.invoke(run_mcp_server, ["--transport", "stdio"])
+        assert result.exit_code == 0
+        mock_run_async.assert_awaited_once_with("stdio")
+
+    def test_sse_transport_rejected(self):
+        """SSE transport is rejected by the CLI."""
+        runner = CliRunner()
+        with patch.object(app, 'run_async', new_callable=AsyncMock) as mock_run_async:
+            result = runner.invoke(run_mcp_server, ["--transport", "sse"])
+        assert result.exit_code != 0
+        assert "Invalid value for '--transport'" in result.output
+        mock_run_async.assert_not_called()
+
+    def test_port_option_rejected(self):
+        """Removed --port option is rejected by the CLI."""
+        runner = CliRunner()
+        result = runner.invoke(run_mcp_server, ["--port", "8000"])
+        assert result.exit_code != 0
+        assert "No such option" in result.output
+        assert "--port" in result.output
+
+
+class TestMCPServerTransportGuard:
+    """Tests ensuring FastMCP network transports cannot be started via app."""
+
+    @pytest.mark.parametrize("transport", ["sse", "http", "streamable-http"])
+    def test_run_rejects_network_transports(self, transport):
+        with pytest.raises(ValueError, match="Network transports"):
+            app.run(transport=transport)
+
+    @pytest.mark.parametrize("transport", [None, "stdio"])
+    def test_run_allows_default_and_stdio(self, transport):
+        with patch.object(FastMCP, "run") as mock_super_run:
+            app.run(transport=transport)
+        mock_super_run.assert_called_once_with(transport="stdio")
+
+    @pytest.mark.parametrize("transport", ["sse", "http", "streamable-http"])
+    def test_run_async_rejects_network_transports(self, transport):
+        with pytest.raises(ValueError, match="Network transports"):
+            asyncio.run(app.run_async(transport=transport))
+
+    @pytest.mark.parametrize("transport", [None, "stdio"])
+    def test_run_async_allows_default_and_stdio(self, transport):
+        with patch.object(FastMCP, "run_async", new_callable=AsyncMock) as mock_super_run_async:
+            asyncio.run(app.run_async(transport=transport))
+        mock_super_run_async.assert_awaited_once_with(transport="stdio")
+
+    @pytest.mark.parametrize(
+        "method_name",
+        ["run_http_async", "run_sse_async", "run_streamable_http_async"],
+    )
+    def test_async_network_methods_rejected(self, method_name):
+        with pytest.raises(ValueError, match="Network transports"):
+            asyncio.run(getattr(app, method_name)())
+
+    @pytest.mark.parametrize(
+        "method_name",
+        ["http_app", "sse_app", "streamable_http_app"],
+    )
+    def test_asgi_app_factory_methods_rejected(self, method_name):
+        with pytest.raises(ValueError, match="Network transports"):
+            getattr(app, method_name)()
+
+    @patch('src.ibm_watsonxdata_dl_retrieval_mcp_server.server.get_document_library_list')
+    def test_mcp_call_tool_not_found_with_empty_libraries(self, mock_get_document_library_list):
+        """Calling an unknown tool when no libraries are returned does not raise UnboundLocalError."""
+        mock_get_document_library_list.return_value = []
+        result = asyncio.run(app._mcp_call_tool("missing_tool", {"query": "test"}))
+        assert len(result) == 1
+        assert result[0].text == "Tool not found: missing_tool"

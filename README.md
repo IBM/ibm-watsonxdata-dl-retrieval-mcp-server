@@ -1,7 +1,13 @@
 
 # Watsonx.data Document Library Retrieval MCP Server
 
-The **Watsonx.data Document Library Retrieval MCP Server** is a Model Context Protocol (MCP)-compliant service that seamlessly connects AI agents with document libraries in watsonx.data, enabling intelligent data retrieval and interaction.
+> [!IMPORTANT]
+> **Local Development Only (`stdio` transport)**
+> This package is intended strictly for **local development and prototyping** using the MCP `stdio` transport. It does **not** expose an HTTP/SSE endpoint and is not designed to be deployed as a shared or hosted network service.
+>
+> For **production, hosted, or remote HTTP** deployments, use the official **[IBM watsonx.data Remote MCP Server](https://www.ibm.com/docs/en/watsonxdata/premium/2.2.x?topic=service-watsonxdata-remote-model-context-protocol-mcp-server)**.
+
+The **Watsonx.data Document Library Retrieval MCP Server** is a Model Context Protocol (MCP)-compliant local server that seamlessly connects AI agents with document libraries in watsonx.data, enabling intelligent data retrieval and interaction.
 
 ## Key Features
 
@@ -12,7 +18,7 @@ The **Watsonx.data Document Library Retrieval MCP Server** is a Model Context Pr
   Query document libraries using conversational language and receive human-readable responses.
 
 - **Minimal Configuration**  
-  Deploy with simple setup requirements and zero complex configurations.
+  Run locally with simple setup requirements and zero complex configurations.
 
 - **Framework-Agnostic Integration**  
   Plug directly into the preferred agentic frameworks with native MCP compatibility.
@@ -24,8 +30,8 @@ The **Watsonx.data Document Library Retrieval MCP Server** is a Model Context Pr
 - **Protocol**: Model Context Protocol (MCP)  
 - **Purpose**: Acts as a bridge between agentic AI frameworks and watsonx.data document libraries  
 - **Supported Environments**: IBM Cloud Pak for Data (CPD), Watsonx SaaS  
-- **Agent Compatibility**: The agentic framework must support the MCP standard (via SSE or Stdio).  
-  _Note: This server will not function with agents that do not support MCP._
+- **Agent Compatibility**: The agentic framework must support the MCP standard over `stdio` transport.  
+  _Note: This server will not function with agents that do not support MCP over `stdio`. For remote/HTTP MCP integrations, use the [IBM watsonx.data Remote MCP Server](https://www.ibm.com/docs/en/watsonxdata/premium/2.2.x?topic=service-watsonxdata-remote-model-context-protocol-mcp-server)._
 
 ---
 
@@ -34,7 +40,7 @@ The **Watsonx.data Document Library Retrieval MCP Server** is a Model Context Pr
 - Python version **3.11** or later  
 - Access to your **CPD or SaaS environment**  
 - Access credentials and a **CA certificate bundle** for CPD  
-- Ensure your **agent framework supports MCP protocol**
+- Ensure your **agent framework supports MCP over `stdio` transport**
 
 ---
 
@@ -131,19 +137,13 @@ Example: https://iam.cloud.ibm.com
 uv run ibm-watsonxdata-dl-retrieval-mcp-server
 ```
 
-By default, the server runs in `sse` transport mode on port 8000.
-
-### Transport: SSE
+The server runs exclusively in **`stdio`** transport mode (equivalent to `--transport stdio`) and communicates over standard input/output without opening any network port.
 
 ```bash
-uv run ibm-watsonxdata-dl-retrieval-mcp-server --port <desired_port> --transport sse
+uv run ibm-watsonxdata-dl-retrieval-mcp-server --transport stdio
 ```
 
-### Transport: stdio
-
-```bash
-uv run ibm-watsonxdata-dl-retrieval-mcp-server --port <desired_port> --transport stdio
-```
+> **Note:** SSE transport (`--transport sse`) and `--port` have been removed. For remote or hosted HTTP MCP deployments, use the [IBM watsonx.data Remote MCP Server](https://www.ibm.com/docs/en/watsonxdata/premium/2.2.x?topic=service-watsonxdata-remote-model-context-protocol-mcp-server).
 
 ---
 
@@ -169,51 +169,33 @@ orchestrate connections configure --app-id <app id> --environment draft -t team 
 ```bash 
 orchestrate connections set-credentials --app-id=<app id> --env draft -e WATSONX_DATA_API_KEY="<api_key>" -e WATSONX_DATA_RETRIEVAL_ENDPOINT="<wxd retrieval endpoint>" -e DOCUMENT_LIBRARY_API_ENDPOINT="<DL endpoint>" -e WATSONX_DATA_TOKEN_GENERATION_ENDPOINT="<token generation endpoint>" -e LH_CONTEXT="SAAS"
 ```
-Example for Saas: 
+Example for SaaS:
 ```bash  
 orchestrate toolkits import \
     --kind mcp \
     --name "mcp-toolkit" \
     --description "mcp server for watsonx retrival service" \
     --package "ibm-watsonxdata-dl-retrieval-mcp-server" \
-    --command "uv run ibm-watsonxdata-dl-retrieval-mcp-server --port <port> --transport stdio" \
+    --command "uv run ibm-watsonxdata-dl-retrieval-mcp-server --transport stdio" \
     --language python \
     --tools "*" \
     --app-id <app id>
 ```
 
-### Transport: SSE
-1. Install mcp-proxy 
-```bash   
-pip install mcp-proxy  
-``` 
-2. Run ibm-watsonxdata-dl-retrieval-mcp-server in sse transport.
- 
-Once prerequisites are met, the tools can be added as toolkit in WXO.
- 
-Example : 
-```bash  
-orchestrate toolkits import \ 
-  --kind mcp \ 
-  --name mcp_toolkit \ 
-  --description "MCP server (hosted, SSE)" \ 
-  --package "mcp-proxy" \ 
-  --language python \ 
-  --command "uvx mcp-proxy https://<mcp server endpoint>/sse" \ 
-  --tools "*" 
-``` 
-NOTE:  
-When running wxo in SAAS and MCP server locally, expose the mcp server endpoint if required.
+> **Hosted / Remote MCP with WXO:** If you need a hosted or remote HTTP MCP server for watsonx Orchestrate (or any other production deployment), use the official [IBM watsonx.data Remote MCP Server](https://www.ibm.com/docs/en/watsonxdata/premium/2.2.x?topic=service-watsonxdata-remote-model-context-protocol-mcp-server) instead of exposing this local `stdio` server over a network.
 
 Refer wxo documentation for more details: https://www.ibm.com/docs/en/watsonx/watson-orchestrate/base?topic=tools-importing-from-mcp-server
 
 ---
 
 ## Integrating with other Agentic Frameworks
-For more examples on using Watsonx.data Document Library Retrieval MCP Server with agentic framework refer `examples`
+For a local `stdio` integration example using LangChain / LangGraph, see `examples/langchain_agent_stdio.ipynb`.
 
-## Limitations
+> **Note:** SSE-only examples (including the previous LangChain SSE and Llama Stack SSE notebooks) were removed with SSE transport. For HTTP-only or hosted agent runtimes (such as Llama Stack), connect to the official [IBM watsonx.data Remote MCP Server](https://www.ibm.com/docs/en/watsonxdata/premium/2.2.x?topic=service-watsonxdata-remote-model-context-protocol-mcp-server).
 
+## Limitations & Security Notes
+
+- **Local single-user `stdio` only:** This server authenticates downstream to watsonx.data using process-level environment credentials and has no inbound authentication layer. Do **not** wrap or expose it behind an unauthenticated network proxy or HTTP bridge. For multi-user, hosted, or production environments, use the [IBM watsonx.data Remote MCP Server](https://www.ibm.com/docs/en/watsonxdata/premium/2.2.x?topic=service-watsonxdata-remote-model-context-protocol-mcp-server).
 - Environment credentials **cannot be changed during runtime**.
   - To change credentials, either:
     - Start a new server with new env variables, OR

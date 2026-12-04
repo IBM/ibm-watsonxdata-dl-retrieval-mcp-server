@@ -1,8 +1,11 @@
 import requests
 import json
+import logging
 import os
 from .utils import get_watsonx_data_saas_access_token
 from .utils import get_watsonx_data_cpd_access_token
+
+logger = logging.getLogger(__name__)
 
 def watsonx_data_query_handler(query: str, document_library_id: str, container_type: str, container_id: str) -> str:
     """Make a query to the WatsonX Data retrieval API.
@@ -105,7 +108,8 @@ def watsonx_data_query_handler(query: str, document_library_id: str, container_t
              raise KeyError(f"Invalid JSON response received: {str(e)}") from e
 
         if 'generated_text' not in response_data:
-            print(f"DEBUG: API Response Data: {response_data}")
+            response_keys = list(response_data.keys()) if isinstance(response_data, dict) else type(response_data).__name__
+            logger.debug("API response missing 'generated_text'; response keys/type: %s", response_keys)
             raise KeyError("Invalid response format: 'generated_text' field missing")
 
         generated_text = response_data['generated_text']
