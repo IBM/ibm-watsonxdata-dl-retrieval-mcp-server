@@ -1,5 +1,13 @@
 # 🔒 Security Policy
 
+## 🛡️ Supported Deployment Model & Scope
+
+This package is designed strictly as a **local, single-user `stdio` MCP server** for development and prototyping:
+
+- **Supported transport:** Local `stdio` only. Network transports (SSE / HTTP / Streamable HTTP) are disabled.
+- **No inbound authentication:** The server authenticates downstream to IBM watsonx.data using local process-level credentials (SaaS API key or CPD credentials) and does not implement inbound client authentication. Do **not** wrap or expose this server over a network or unauthenticated proxy.
+- **Hosted / production deployments:** For remote, multi-user, or production MCP deployments, use the official **[IBM watsonx.data Remote MCP Server](https://www.ibm.com/docs/en/watsonxdata/premium/2.2.x?topic=service-watsonxdata-remote-model-context-protocol-mcp-server)**.
+
 ## 📋 Supported Versions
 
 Only the latest version of this project is maintained. Older versions are not maintained or patched.

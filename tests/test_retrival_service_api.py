@@ -1,3 +1,4 @@
+import logging
 import pytest
 from unittest.mock import MagicMock, patch
 import os
@@ -201,18 +202,25 @@ def test_watsonx_data_query_handler_missing_cpd_cabundle(mock_get_access_token):
 })
 @patch('src.ibm_watsonxdata_dl_retrieval_mcp_server.retrival_service_api.get_watsonx_data_saas_access_token')
 @patch('src.ibm_watsonxdata_dl_retrieval_mcp_server.retrival_service_api.requests.post')
-def test_watsonx_data_query_handler_invalid_response_format(mock_post, mock_get_access_token):
+def test_watsonx_data_query_handler_invalid_response_format(mock_post, mock_get_access_token, capsys, caplog):
     mock_response = MagicMock()
     mock_response.status_code = 200
-    mock_response.json.return_value = {"invalid_key": "value"}
+    mock_response.json.return_value = {"invalid_key": "sensitive_document_secret"}
     mock_post.return_value = mock_response
     mock_get_access_token.return_value = "mock_access_token"
-    with patch('requests.post', return_value=mock_response) as mock_post:
-        with pytest.raises(KeyError) as excinfo:
-            watsonx_data_query_handler(
-                "test query", "test_library_id", "test_container_type", "test_container_id")
+    with caplog.at_level(logging.DEBUG, logger="src.ibm_watsonxdata_dl_retrieval_mcp_server.retrival_service_api"):
+        with patch('requests.post', return_value=mock_response) as mock_post:
+            with pytest.raises(KeyError) as excinfo:
+                watsonx_data_query_handler(
+                    "test query", "test_library_id", "test_container_type", "test_container_id")
     assert str(
         excinfo.value) == "\"Invalid response format: 'generated_text' field missing\""
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert len(caplog.records) == 1
+    assert caplog.records[0].levelno == logging.DEBUG
+    assert "invalid_key" in caplog.records[0].message
+    assert "sensitive_document_secret" not in caplog.records[0].message
 
 
 @patch('src.ibm_watsonxdata_dl_retrieval_mcp_server.retrival_service_api.get_watsonx_data_saas_access_token')
